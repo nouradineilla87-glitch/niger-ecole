@@ -41,6 +41,9 @@ button{background:#0f5c55;color:#fff;border:0;font-weight:700;cursor:pointer;mar
   <div class="top"><b id="nom"></b><br><small>Espace élève et parent</small></div>
   <div class="avg" id="avg"></div>
   <div id="liste"></div>
+  <h2 style="font-size:1.1rem;margin:16px 0 8px">Absences et retards</h2>
+  <div class="avg" id="absTotal"></div>
+  <div id="listeAbs"></div>
   <button id="btnOut" style="background:#5b7170">Se déconnecter</button>
 </div>
 
@@ -69,6 +72,15 @@ async function charger(){
     d.innerHTML="<div><b>"+r.matieres.nom+"</b><span>Trimestre "+r.trimestre+"</span></div><b class='"+(r.valeur<10?"low":"")+"'>"+r.valeur+"/20</b>";
     l.appendChild(d);
   });
+  var ab=await db.from("absences").select("type,date_absence,motif").order("date_absence",{ascending:false});
+  var la=$("listeAbs");la.innerHTML="";var na=0,nr=0;
+  (ab.data||[]).forEach(function(x){
+    if(x.type==="absence")na++;else nr++;
+    var d=document.createElement("div");d.className="note";
+    d.innerHTML="<div><b>"+(x.type==="absence"?"Absence":"Retard")+"</b><span>"+(x.motif||"Sans motif")+"</span></div><b>"+x.date_absence+"</b>";
+    la.appendChild(d);
+  });
+  $("absTotal").textContent=na+" absence(s), "+nr+" retard(s)";
   $("avg").textContent=n.data.length?("Moyenne générale : "+(s/n.data.length).toFixed(2)+"/20"):"Pas encore de notes.";
 }
 function afficher(c){

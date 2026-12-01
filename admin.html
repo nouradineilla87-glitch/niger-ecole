@@ -60,6 +60,18 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid #d5e2e0}
   </div>
 
   <div class="card">
+    <h2>Enregistrer une absence ou un retard</h2>
+    <label for="eleveAbs">Élève</label><select id="eleveAbs"></select>
+    <label for="typeAbs">Type</label>
+    <select id="typeAbs"><option value="absence">Absence</option><option value="retard">Retard</option></select>
+    <label for="dateAbs">Date</label><input id="dateAbs" type="date">
+    <label for="motifAbs">Motif (facultatif)</label><input id="motifAbs">
+    <button id="btnAbs">Enregistrer</button>
+    <div class="msg" id="msgAbs"></div>
+    <table style="margin-top:12px"><thead><tr><th>Élève</th><th>Type</th><th>Date</th><th></th></tr></thead><tbody id="listeAbs"></tbody></table>
+  </div>
+
+  <div class="card">
     <h2>Dernières notes</h2>
     <table><thead><tr><th>Élève</th><th>Matière</th><th>T.</th><th>Note</th><th></th></tr></thead>
     <tbody id="liste"></tbody></table>
@@ -97,6 +109,8 @@ async function charger(){
   fill("classe",c.data||[],function(r){return r.nom});
   fill("matiere",m.data||[],function(r){return r.nom});
   fill("eleve",e.data||[],function(r){return r.prenom+" "+r.nom});
+  fill("eleveAbs",e.data||[],function(r){return r.prenom+" "+r.nom});
+  chargerAbs();
   var n=await db.from("notes")
     .select("id,valeur,trimestre,eleves(prenom,nom),matieres(nom)")
     .order("cree_le",{ascending:false}).limit(15);
@@ -142,6 +156,24 @@ $("btnNote").onclick=async function(){
   else{say("Note enregistrée.",true);$("valeur").value="";charger()}
 };
 
+async function chargerAbs(){
+  var r=await db.from("absences").select("id,type,date_absence,eleves(prenom,nom)").order("date_absence",{ascending:false}).limit(10);
+  var t=$("listeAbs");t.innerHTML="";
+  (r.data||[]).forEach(function(x){
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+x.eleves.prenom+" "+x.eleves.nom+"</td><td>"+x.type+"</td><td>"+x.date_absence+"</td><td></td>";
+    var b=document.createElement("button");b.className="small";b.textContent="Suppr.";
+    b.onclick=async function(){await db.from("absences").delete().eq("id",x.id);chargerAbs()};
+    tr.lastChild.appendChild(b);t.appendChild(tr);
+  });
+}
+$("dateAbs").value=new Date().toISOString().slice(0,10);
+$("btnAbs").onclick=async function(){
+  var m=$("msgAbs");
+  var r=await db.from("absences").insert({eleve_id:$("eleveAbs").value,type:$("typeAbs").value,date_absence:$("dateAbs").value,motif:$("motifAbs").value.trim()||null});
+  if(r.error){m.textContent="Erreur : "+r.error.message;m.className="msg err"}
+  else{m.textContent="Enregistré.";m.className="msg ok";$("motifAbs").value="";chargerAbs()}
+};
 db.auth.getSession().then(function(s){afficher(!!(s.data&&s.data.session))});
 </script>
 </body>
