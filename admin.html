@@ -119,7 +119,7 @@ async function charger(){
     var tr=document.createElement("tr");
     tr.innerHTML="<td>"+r.eleves.prenom+" "+r.eleves.nom+"</td><td>"+r.matieres.nom+"</td><td>"+r.trimestre+"</td><td>"+r.valeur+"/20</td><td></td>";
     var b=document.createElement("button");b.className="small";b.textContent="Suppr.";
-    b.onclick=async function(){await db.from("notes").delete().eq("id",r.id);charger()};
+    b.onclick=async function(){var d=await db.from("notes").delete().eq("id",r.id).select();if(d.error){alert("Erreur : "+d.error.message)}else if(!d.data||!d.data.length){alert("Rien n\u2019a été supprimé : la note est protégée ou introuvable.")}charger()};
     tr.lastChild.appendChild(b);
     t.appendChild(tr);
   });
@@ -163,7 +163,7 @@ async function chargerAbs(){
     var tr=document.createElement("tr");
     tr.innerHTML="<td>"+x.eleves.prenom+" "+x.eleves.nom+"</td><td>"+x.type+"</td><td>"+x.date_absence+"</td><td></td>";
     var b=document.createElement("button");b.className="small";b.textContent="Suppr.";
-    b.onclick=async function(){await db.from("absences").delete().eq("id",x.id);chargerAbs()};
+    b.onclick=async function(){var d=await db.from("absences").delete().eq("id",x.id).select();if(d.error){alert("Erreur : "+d.error.message)}else if(!d.data||!d.data.length){alert("Rien n\u2019a été supprimé : la ligne est protégée ou introuvable.")}chargerAbs()};
     tr.lastChild.appendChild(b);t.appendChild(tr);
   });
 }
