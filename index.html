@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niger École</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F5C55">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+body{font-family:system-ui,Segoe UI,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:#f2f6f5;color:#12302f}
+h1{font-size:1.3rem}
+.card{background:#fff;border:1px solid #d5e2e0;border-radius:12px;padding:16px;margin-bottom:12px}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #c5d6d3;width:100%;box-sizing:border-box}
+button{background:#0f5c55;color:#fff;border:0;font-weight:700;cursor:pointer;margin-top:12px}
+.top{background:#0f5c55;color:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
+.note{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #d5e2e0;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.note span{display:block;color:#5b7170;font-size:.85rem}
+.avg{background:#d9f0ec;border-radius:12px;padding:10px 12px;font-weight:700;margin-bottom:10px}
+.low{color:#b3261e}
+.err{color:#b3261e;font-weight:600;margin-top:10px}
+#app{display:none}
+</style>
+</head>
+<body>
+<h1>Niger École</h1>
+
+<div class="card" id="login">
+  <label for="email">E-mail</label>
+  <input id="email" type="email" autocomplete="username">
+  <label for="mdp">Mot de passe</label>
+  <input id="mdp" type="password" autocomplete="current-password">
+  <button id="btnLogin">Se connecter</button>
+  <div class="err" id="msg"></div>
+  <p><a href="#" onclick="changerCle();return false">Changer la clé publique</a></p>
+</div>
+
+<div id="app">
+  <div class="top"><b id="nom"></b><br><small>Espace élève et parent</small></div>
+  <div class="avg" id="avg"></div>
+  <div id="liste"></div>
+  <button id="btnOut" style="background:#5b7170">Se déconnecter</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+var SUPABASE_URL = "https://ttsbatpesigmkpghmwtb.supabase.co";
+var CLE_PUBLIQUE = "";
+var SUPABASE_KEY = CLE_PUBLIQUE || localStorage.getItem("cle_publique");
+if(!SUPABASE_KEY){
+  SUPABASE_KEY = (prompt("Colle ta clé publique Supabase (elle commence par sb_publishable_ ou eyJ) :")||"").trim();
+  if(SUPABASE_KEY) localStorage.setItem("cle_publique",SUPABASE_KEY);
+}
+var db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY || "cle-manquante");
+function changerCle(){localStorage.removeItem("cle_publique");location.reload()}
+function $(i){return document.getElementById(i)}
+
+async function charger(){
+  var e=await db.from("eleves").select("prenom,nom").limit(1);
+  var n=await db.from("notes").select("valeur,trimestre,matieres(nom)").order("cree_le",{ascending:false});
+  if(e.error||n.error){$("nom").textContent="Erreur : "+(e.error||n.error).message;return}
+  $("nom").textContent=e.data.length?(e.data[0].prenom+" "+e.data[0].nom):"Aucun élève lié à ce compte";
+  var l=$("liste");l.innerHTML="";var s=0;
+  n.data.forEach(function(r){
+    s+=Number(r.valeur);
+    var d=document.createElement("div");d.className="note";
+    d.innerHTML="<div><b>"+r.matieres.nom+"</b><span>Trimestre "+r.trimestre+"</span></div><b class='"+(r.valeur<10?"low":"")+"'>"+r.valeur+"/20</b>";
+    l.appendChild(d);
+  });
+  $("avg").textContent=n.data.length?("Moyenne générale : "+(s/n.data.length).toFixed(2)+"/20"):"Pas encore de notes.";
+}
+function afficher(c){
+  $("login").style.display=c?"none":"block";
+  $("app").style.display=c?"block":"none";
+  if(c)charger();
+}
+$("btnLogin").onclick=async function(){
+  var r=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("mdp").value});
+  if(r.error){$("msg").textContent="Connexion refusée : vérifie ton e-mail et ton mot de passe."}
+  else{$("msg").textContent="";afficher(true)}
+};
+$("btnOut").onclick=async function(){await db.auth.signOut();afficher(false)};
+db.auth.getSession().then(function(s){afficher(!!(s.data&&s.data.session))});
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")}
+</script>
+</body>
+</html>
