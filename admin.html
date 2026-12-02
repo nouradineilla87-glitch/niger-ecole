@@ -253,14 +253,11 @@ async function vuePostes(){
   $("nuAdd").onclick=async function(){
     var nom=$("nuNom").value.trim(),po=$("nuPoste").value;
     if(!nom||!po){dire("nuMsg","Entre le nom et choisis un poste.",false);return}
-    var code=codeAlea();
-    var r=await db2.auth.signUp({email:identP(code),password:mdpP(code)});
+    var r=await db.rpc("creer_personnel",{p_nom:nom,p_poste:parseInt(po),p_etab:etab});
     if(r.error){dire("nuMsg","Erreur : "+r.error.message,false);return}
-    var a=await db.rpc("attribuer_poste",{p_email:identP(code),p_nom:nom,p_poste:parseInt(po),p_etab:etab});
-    if(a.error||a.data!=="OK"){dire("nuMsg","Compte créé, mais l’attribution a échoué : "+(a.error?a.error.message:a.data),false);return}
-    if(!r.data.session){dire("nuMsg","Compte créé, mais l’e-mail doit encore être confirmé : désactive « Confirm email » dans Supabase.",false);return}
+    var code=r.data;
     $("nuMsg").textContent="";
-    $("nuCode").innerHTML="<div class='card' style='border:2px solid var(--or);margin-top:10px'><b>"+esc(nom)+"</b><br>Code d’accès : <b style='font-size:1.4rem;letter-spacing:3px'>"+code+"</b><br><small>À remettre en main propre. Il ne sera plus affiché. Le titulaire le saisit dans la case « Code d’accès du personnel » en bas de la page de connexion.</small></div>";
+    $("nuCode").innerHTML="<div class='card' style='border:2px solid var(--or);margin-top:10px'><b>"+esc(nom)+"</b><br>Code d’accès : <b style='font-size:1.4rem;letter-spacing:3px'>"+esc(code)+"</b><br><small>À remettre en main propre. Il ne sera plus affiché. Le titulaire le saisit dans la case « Code d’accès du personnel » en bas de la page de connexion.</small></div>";
   };
 }
 
