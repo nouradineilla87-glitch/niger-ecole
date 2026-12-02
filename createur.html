@@ -32,6 +32,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
 <div class="drapeau"><i class="o"></i><i class="b"></i><i class="v"></i></div>
 <h1>Niger École – Espace créateur</h1>
 
+<div class="card" id="pc" style="display:none;text-align:center;padding:24px"><b>Cette page est réservée à un ordinateur.</b><p>Ouvre-la depuis un PC.</p></div>
 <div class="card" id="login">
   <label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
   <label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password">
@@ -166,7 +167,9 @@ $("btnLogin").onclick=async function(){
   else{$("loginMsg").textContent="";verifier()}
 };
 $("btnOut").onclick=async function(){await db.auth.signOut();afficher(false)};
-verifier();
+var estPC=!/Android|iPhone|iPad|iPod|Mobi|Tablet/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))&&Math.max(screen.width,screen.height)>=900;
+if(!estPC){$("pc").style.display="block";$("login").style.display="none";$("app").style.display="none"}
+else{verifier()}
 </script>
 </body>
 </html>
