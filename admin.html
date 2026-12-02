@@ -29,6 +29,20 @@ th{background:var(--vc);color:var(--vert)}
 .wrap{overflow-x:auto}
 .msg{margin-top:8px;font-weight:600}.err{color:#b3261e}.ok{color:var(--vert)}
 .low{color:#b3261e;font-weight:700}
+.tete{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.barre{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tableau{max-height:calc(100vh - 290px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:10px}
+table.grille{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.82rem}
+table.grille th{position:sticky;top:0;z-index:2;background:var(--vc);color:var(--vert);padding:6px 3px;text-align:center}
+table.grille td{padding:3px;text-align:center;border-bottom:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.grille th:nth-child(1),table.grille td:nth-child(1){width:34px}
+table.grille th:nth-child(2),table.grille td:nth-child(2),table.grille th:nth-child(3),table.grille td:nth-child(3){width:11%;text-align:left}
+table.grille th:nth-last-child(1),table.grille td:nth-last-child(1){width:12%}
+table.grille th:nth-last-child(2),table.grille td:nth-last-child(2){width:11%}
+table.grille th:nth-last-child(3),table.grille td:nth-last-child(3){width:48px;font-weight:700}
+table.grille tbody tr:nth-child(even){background:#f3f8f4}
+input.c{width:100%;padding:4px 2px;text-align:center;border:1px solid #cfdad1;border-radius:6px;font-size:.82rem}
+input.c:focus{outline:2px solid var(--or)}
 #app,#pc{display:none}
 #pc{margin-top:40px;text-align:center;padding:24px}
 </style>
@@ -56,7 +70,7 @@ th{background:var(--vc);color:var(--vert)}
       <button class="g" id="nClasses">Accueil</button>
       <button class="g" id="nAnnonces">Tableau d’affichage</button>
       <button class="g" id="nPersonnel">Personnel</button>
-      <button class="g" id="nConfig">Configuration</button>
+      <button class="g" id="nConfig">Paramètres</button>
       <button class="s" id="btnOut">Se déconnecter</button>
     </div>
     <div id="vue"></div>
@@ -74,7 +88,11 @@ if(!estPC){$("corps").style.display="none";$("pc").style.display="block"}
 else{demarrer0()}
 
 function demarrer0(){
-var db=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa");
+var db=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa",{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true}});
+var ina;function armer(){clearTimeout(ina);ina=setTimeout(async function(){await db.auth.signOut();location.reload()},15*60*1000)}
+["click","keydown","mousemove","scroll"].forEach(function(ev){document.addEventListener(ev,armer,{passive:true})});armer();
+function mdpOk(m){return m.length>=10&&/[A-Za-z]/.test(m)&&/\d/.test(m)}
+var essais=0,bloque=0;
 var etab=null,role=null,cls=null,monNom="";
 var db2=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa",{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 var FCT={prof_responsable:"Prof responsable",surveillant:"Surveillant",enseignant:"Enseignant"};
@@ -138,15 +156,11 @@ async function vueSeries(niv){
   var h="<button class='s p' id='rt'>← Retour</button><div class='card' style='margin-top:10px'><h2>"+lab(niv)+" – choisis la série</h2><div class='grid'>";
   Object.keys(g).sort().forEach(function(k){h+="<button class='g' data-s='"+esc(k)+"' style='padding:18px;font-size:1.1rem'>"+(k?"Série "+esc(k):"Sans série")+"<br><small>"+g[k]+" classe(s)</small></button>"});
   if(!Object.keys(g).length)h+="<p>Aucune classe pour l’instant. Ajoute-en une ci-dessous.</p>";
-  h+="</div></div><div class='card'><h2>Ajouter une classe en "+lab(niv)+"</h2><label>Série (A, C, D...)</label><input id='sS' list='lsS'><datalist id='lsS'><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></datalist><label>Nom de la classe (ex. "+lab(niv)+" C1)</label><input id='sN'><button id='sAdd' style='margin-top:10px'>Ajouter</button><div class='msg' id='sMsg'></div></div>";
+  h+="</div></div></div></div>";
+  h+="<p style='color:var(--mut)'>Pour ajouter une classe : bouton Paramètres en haut.</p>";
   $("vue").innerHTML=h;
   $("rt").onclick=vueClasses;
   document.querySelectorAll("[data-s]").forEach(function(b){b.onclick=function(){vueListe(niv,b.dataset.s)}});
-  $("sAdd").onclick=async function(){
-    var n=$("sN").value.trim(),sr=$("sS").value.trim();if(!n){dire("sMsg","Entre le nom de la classe.",false);return}
-    var r=await db.from("classes").insert({nom:n,niveau:niv,serie:sr||null,etablissement_id:etab});
-    if(r.error)dire("sMsg","Erreur : "+r.error.message,false);else vueSeries(niv);
-  };
 }
 
 async function vueListe(niv,serie){
@@ -159,15 +173,9 @@ async function vueListe(niv,serie){
   var h="<button class='s p' id='rt'>← Retour</button><div class='card' style='margin-top:10px'><h2>"+lab(niv)+(serie?" – série "+esc(serie):"")+" : classes</h2><div class='wrap'><table><thead><tr><th>Classe</th><th>Élèves</th><th></th></tr></thead><tbody>";
   (c.data||[]).forEach(function(x){h+="<tr><td><b>"+esc(x.nom)+"</b></td><td>"+(n[x.id]||0)+"</td><td><button class='p g' data-c='"+x.id+"' data-n='"+esc(x.nom)+"'>Ouvrir</button></td></tr>"});
   h+="</tbody></table></div></div>";
-  if(serie===undefined)h+="<div class='card'><h2>Ajouter une classe</h2><label>Nom (ex. "+lab(niv)+" B)</label><input id='cN'><button id='cAdd' style='margin-top:10px'>Ajouter</button><div class='msg' id='cMsg'></div></div>";
   $("vue").innerHTML=h;
   $("rt").onclick=function(){LYC.indexOf(niv)>=0?vueSeries(niv):vueClasses()};
   document.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){ouvrir(parseInt(b.dataset.c),b.dataset.n,retour)}});
-  if($("cAdd"))$("cAdd").onclick=async function(){
-    var v=$("cN").value.trim();if(!v){dire("cMsg","Entre un nom.",false);return}
-    var r=await db.from("classes").insert({nom:v,niveau:niv,etablissement_id:etab});
-    if(r.error)dire("cMsg","Erreur : "+r.error.message,false);else vueListe(niv,serie);
-  };
 }
 
 async function vuePersonnel(){
@@ -184,7 +192,7 @@ async function vuePersonnel(){
   });
   if(!P.length)h+="<tr><td colspan='5'>Aucun membre du personnel pour l’instant.</td></tr>";
   h+="</tbody></table></div><div class='msg' id='pMsg'></div></div>";
-  h+="<div class='card' style='max-width:620px'><h2>Créer un compte pour un membre du personnel</h2><label>Nom complet</label><input id='nuNom'><label>E-mail</label><input id='nuEmail' type='email'><label>Mot de passe (8 caractères minimum)</label><input id='nuMdp' type='text' autocomplete='off'><label>Rôle</label><select id='nuRole'><option value='enseignant'>Enseignant</option><option value='surveillant'>Surveillant</option></select><button id='nuAdd' style='margin-top:10px'>Créer le compte</button><div class='msg' id='nuMsg'></div></div>";
+  h+="<div class='card' style='max-width:620px'><h2>Créer un compte pour un membre du personnel</h2><label>Nom complet</label><input id='nuNom'><label>E-mail</label><input id='nuEmail' type='email'><label>Mot de passe (10 caractères minimum, lettres et chiffres)</label><input id='nuMdp' type='text' autocomplete='off'><label>Rôle</label><select id='nuRole'><option value='enseignant'>Enseignant</option><option value='surveillant'>Surveillant</option></select><button id='nuAdd' style='margin-top:10px'>Créer le compte</button><div class='msg' id='nuMsg'></div></div>";
   $("vue").innerHTML=h;
   document.querySelectorAll("[data-af]").forEach(function(b){b.onclick=async function(){
     var u=b.dataset.af;
@@ -197,7 +205,7 @@ async function vuePersonnel(){
   }});
   $("nuAdd").onclick=async function(){
     var nom=$("nuNom").value.trim(),em=$("nuEmail").value.trim(),mdp=$("nuMdp").value;
-    if(!nom||!em||mdp.length<8){dire("nuMsg","Entre le nom, l’e-mail et un mot de passe de 8 caractères minimum.",false);return}
+    if(!nom||!em||!mdpOk(mdp)){dire("nuMsg","Entre le nom, l’e-mail et un mot de passe de 10 caractères minimum, avec lettres et chiffres.",false);return}
     var r=await db2.auth.signUp({email:em,password:mdp});
     if(r.error){dire("nuMsg","Erreur : "+r.error.message,false);return}
     var a=await db.rpc("attribuer_personnel",{p_email:em,p_nom:nom,p_role:$("nuRole").value,p_etab:etab});
@@ -208,8 +216,13 @@ async function vuePersonnel(){
 }
 
 async function vueConfig(){
-  var h="<div class='card' style='max-width:620px'><h2>Configuration de l’établissement</h2><label>Ton nom (affiché en bas de page)</label><input id='cfNom' value='"+esc(monNom)+"'><label>Type d’établissement</label><select id='cfType'><option value='college'>Collège</option><option value='lycee'>Lycée</option><option value='college_lycee'>Collège et lycée</option></select><label>Couleur de l’uniforme</label><input id='cfCou' type='color' value='"+esc(info.couleur)+"'><label>Message de bienvenue</label><input id='cfMsg' value='"+esc(info.msg)+"'><button id='cfOk' style='margin-top:12px'>Enregistrer</button><div class='msg' id='cfM'></div></div>";
+  var h="<div class='card' style='max-width:620px'><h2>Paramètres de l’établissement</h2><label>Ton nom (affiché en bas de page)</label><input id='cfNom' value='"+esc(monNom)+"'><label>Type d’établissement</label><select id='cfType'><option value='college'>Collège</option><option value='lycee'>Lycée</option><option value='college_lycee'>Collège et lycée</option></select><label>Couleur de l’uniforme</label><input id='cfCou' type='color' value='"+esc(info.couleur)+"'><label>Message de bienvenue</label><input id='cfMsg' value='"+esc(info.msg)+"'><button id='cfOk' style='margin-top:12px'>Enregistrer</button><div class='msg' id='cfM'></div></div><div class='card' style='max-width:620px'><h2>Ajouter une classe</h2><label>Niveau</label><select id='kNiv'>"+(NIV[info.type]||NIV.college_lycee).map(function(n){return "<option value='"+n+"'>"+lab(n)+"</option>"}).join("")+"</select><label>Série (lycée : A, C, D…)</label><input id='kSer' list='lsK'><datalist id='lsK'><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></datalist><label>Nom de la classe (ex. 6e A)</label><input id='kNom'><button id='kAdd' style='margin-top:10px'>Ajouter la classe</button><div class='msg' id='kMsg'></div></div>";
   $("vue").innerHTML=h;$("cfType").value=info.type;
+  $("kAdd").onclick=async function(){
+    var n=$("kNom").value.trim();if(!n){dire("kMsg","Entre le nom de la classe.",false);return}
+    var r=await db.from("classes").insert({nom:n,niveau:$("kNiv").value,serie:$("kSer").value.trim()||null,etablissement_id:etab});
+    if(r.error)dire("kMsg","Erreur : "+r.error.message,false);else{dire("kMsg","Classe ajoutée.",true);$("kNom").value=""}
+  };
   $("cfOk").onclick=async function(){
     var nom=$("cfNom").value.trim();if(!nom){dire("cfM","Entre ton nom.",false);return}
     var r=await db.rpc("configurer_ecole",{p_nom:nom,p_type:$("cfType").value,p_message:$("cfMsg").value.trim(),p_couleur:$("cfCou").value});
@@ -218,64 +231,91 @@ async function vueConfig(){
   };
 }
 
+async function tout(mk){var out=[],i=0;for(;;){var r=await mk().range(i,i+999);if(r.error||!r.data)break;out=out.concat(r.data);if(r.data.length<1000)break;i+=1000}return out}
+var EV=["interro1","interro2","interro3","devoir1","devoir2","devoir3"],EVL=["Interro 1","Interro 2","Interro 3","Devoir 1","Devoir 2","Devoir 3"];
+function moyNN(nn){var s=0,k=0;EV.forEach(function(e){if(nn&&nn[e]!=null){s+=nn[e];k++}});return k?s/k:null}
+function fmt(m){return m==null?"–":m.toFixed(2)}
+
 async function ouvrir(id,nom,retour){
   retour=retour||vueClasses;cls={id:id,nom:nom};
   var af=await db.from("affectations").select("user_id").eq("classe_id",id).eq("fonction","prof_responsable").limit(1);
   var pr="Non désigné";
   if(af.data&&af.data[0]){var pp=await db.from("profils").select("nom").eq("user_id",af.data[0].user_id).limit(1);pr=(pp.data&&pp.data[0]&&pp.data[0].nom)||"Désigné (nom non renseigné)"}
-  var el=await db.from("eleves").select("id,prenom,nom,telephone").eq("classe_id",id).order("nom");
+  var el=await db.from("eleves").select("id,prenom,nom,telephone,code").eq("classe_id",id).order("nom");
   var cm=await db.from("classe_matieres").select("matiere_id,coefficient,matieres(nom)").eq("classe_id",id);
   var am=await db.from("matieres").select("id,nom").eq("etablissement_id",etab).order("nom");
-  var E=el.data||[],M=cm.data||[],ids=E.map(function(x){return x.id});
-  var N=[],R={};
-  if(ids.length){
-    N=(await db.from("notes").select("id,eleve_id,matiere_id,valeur,trimestre").in("eleve_id",ids).order("cree_le",{ascending:false}).limit(10)).data||[];
-    var rs=await db.rpc("resume_classe",{p_classe:id});(rs.data||[]).forEach(function(x){R[x.eleve_id]=x});
-  }
+  var E=el.data||[],M=cm.data||[],R={},N={};
+  var rs=await db.rpc("resume_classe",{p_classe:id});(rs.data||[]).forEach(function(x){R[x.eleve_id]=x});
   var coef={};M.forEach(function(m){coef[m.matiere_id]=Number(m.coefficient)});
-  var nomE={};E.forEach(function(x){nomE[x.id]=x.prenom+" "+x.nom});
-  var nomM={};M.forEach(function(m){nomM[m.matiere_id]=m.matieres.nom});
-  var h="<button class='s p' id='retour'>← Retour</button><div class='card' style='margin-top:10px'><h2>Classe "+esc(nom)+" – "+E.length+" élève(s)</h2><p style='margin:0 0 10px'><b>Prof responsable :</b> "+esc(pr)+"</p><div class='wrap'><table><thead><tr><th>Nom</th><th>Prénom</th><th>Moyenne</th><th>Absences</th><th>Retards</th><th>Téléphone</th></tr></thead><tbody>";
-  E.forEach(function(x){
-    var q=R[x.id]||{},m=q.moyenne==null?null:Number(q.moyenne),a=q.absences||0,r=q.retards||0;
-    h+="<tr><td>"+esc(x.nom)+"</td><td>"+esc(x.prenom)+"</td><td class='"+(m!==null&&m<10?"low":"")+"'>"+(m===null?"–":m.toFixed(2)+"/20")+"</td><td>"+a+"</td><td>"+r+"</td><td>"+esc(x.telephone||"")+"</td></tr>";
-  });
-  h+="</tbody></table></div></div><div class='grid'>";
-  h+="<div class='card'><h2>Ajouter un élève</h2><label>Prénom</label><input id='ePre'><label>Nom</label><input id='eNom'><label>Téléphone</label><input id='eTel'><button id='eAdd' style='margin-top:10px'>Ajouter</button><div class='msg' id='eMsg'></div></div>";
   var opE=E.map(function(x){return "<option value='"+x.id+"'>"+esc(x.nom+" "+x.prenom)+"</option>"}).join("");
   var opM=M.map(function(m){return "<option value='"+m.matiere_id+"'>"+esc(m.matieres.nom)+"</option>"}).join("");
-  h+="<div class='card'><h2>Saisir une note</h2><label>Élève</label><select id='nEl'>"+opE+"</select><label>Matière</label><select id='nMa'>"+opM+"</select><label>Trimestre</label><select id='nTr'><option>1</option><option>2</option><option>3</option></select><label>Note sur 20</label><input id='nVal' type='number' min='0' max='20' step='0.25'><button id='nAdd' style='margin-top:10px'>Enregistrer</button><div class='msg' id='nMsg'></div></div>";
-  h+="<div class='card'><h2>Absence ou retard</h2><label>Élève</label><select id='aEl'>"+opE+"</select><label>Type</label><select id='aTy'><option value='absence'>Absence</option><option value='retard'>Retard</option></select><label>Date</label><input id='aDa' type='date' value='"+new Date().toISOString().slice(0,10)+"'><label>Motif</label><input id='aMo'><button id='aAdd' style='margin-top:10px'>Enregistrer</button><div class='msg' id='aMsg'></div></div>";
-  h+="</div><div class='card'><h2>Matières de la classe</h2><div class='wrap'><table><thead><tr><th>Matière</th><th>Coefficient</th><th></th></tr></thead><tbody>";
-  M.forEach(function(m){h+="<tr><td>"+esc(m.matieres.nom)+"</td><td><input type='number' min='0.5' step='0.5' value='"+m.coefficient+"' data-k='"+m.matiere_id+"' style='width:80px'></td><td><button class='p r' data-d='"+m.matiere_id+"'>Retirer</button></td></tr>"});
   var dispo=(am.data||[]).filter(function(x){return !coef[x.id]});
-  h+="</tbody></table></div><div class='grid'><div><label>Ajouter une matière existante</label><select id='mEx'>"+dispo.map(function(x){return "<option value='"+x.id+"'>"+esc(x.nom)+"</option>"}).join("")+"</select><button class='p g' id='mExAdd' style='margin-top:6px'>Ajouter à la classe</button></div><div><label>Ou créer une nouvelle matière</label><input id='mNew' placeholder='Ex. Informatique'><button class='p g' id='mNewAdd' style='margin-top:6px'>Créer et ajouter</button></div></div><div class='msg' id='mMsg'></div></div>";
-  h+="<div class='card'><h2>Dernières notes</h2><div class='wrap'><table><tbody>";
-  N.slice(0,10).forEach(function(x){h+="<tr><td>"+esc(nomE[x.eleve_id])+"</td><td>"+esc(nomM[x.matiere_id]||"")+"</td><td>T"+x.trimestre+"</td><td>"+x.valeur+"/20</td><td><button class='p r' data-x='"+x.id+"'>Suppr.</button></td></tr>"});
-  h+="</tbody></table></div></div>";
+  var h="<button class='s p' id='retour'>← Retour</button><div class='card' style='margin-top:10px'>";
+  h+="<div class='tete'><div><h2 style='margin:0'>Classe "+esc(nom)+" – "+E.length+" élève(s)</h2><div><b>Prof responsable :</b> "+esc(pr)+"</div></div>";
+  h+="<div class='barre'><input id='rech' placeholder='Rechercher un élève…' style='width:190px'><select id='selTri' style='width:110px'><option value='1'>Trimestre 1</option><option value='2'>Trimestre 2</option><option value='3'>Trimestre 3</option></select><select id='selMat' style='width:150px'>"+opM+"</select><button class='p g' id='bPar'>⚙ Paramètres</button><span id='etat' class='msg'></span></div></div>";
+  h+="<div id='params' style='display:none;margin-top:12px' class='grid'>";
+  h+="<div class='card'><h2>Ajouter un élève</h2><label>Prénom</label><input id='ePre'><label>Nom</label><input id='eNom'><label>Téléphone</label><input id='eTel'><button id='eAdd' style='margin-top:8px'>Ajouter</button><div class='msg' id='eMsg'></div></div>";
+  h+="<div class='card'><h2>Matières de la classe</h2><div class='wrap'><table><tbody>";
+  M.forEach(function(m){h+="<tr><td>"+esc(m.matieres.nom)+"</td><td><input type='number' min='0.5' step='0.5' value='"+m.coefficient+"' data-k='"+m.matiere_id+"' style='width:70px'></td><td><button class='p r' data-d='"+m.matiere_id+"'>Retirer</button></td></tr>"});
+  h+="</tbody></table></div><label>Ajouter une matière existante</label><select id='mEx'>"+dispo.map(function(x){return "<option value='"+x.id+"'>"+esc(x.nom)+"</option>"}).join("")+"</select><button class='p g' id='mExAdd' style='margin-top:4px'>Ajouter</button><label>Ou créer une nouvelle matière</label><input id='mNew' placeholder='Ex. Informatique'><button class='p g' id='mNewAdd' style='margin-top:4px'>Créer et ajouter</button><div class='msg' id='mMsg'></div></div>";
+  h+="<div class='card'><h2>Absence ou retard</h2><label>Élève</label><select id='aEl'>"+opE+"</select><label>Type</label><select id='aTy'><option value='absence'>Absence</option><option value='retard'>Retard</option></select><label>Date</label><input id='aDa' type='date' value='"+new Date().toISOString().slice(0,10)+"'><label>Motif</label><input id='aMo'><button id='aAdd' style='margin-top:8px'>Enregistrer</button><div class='msg' id='aMsg'></div></div>";
+  h+="<div class='card'><h2>Codes d’accès des élèves</h2><p style='margin:0 0 8px;color:var(--mut)'>Chaque élève (ou parent) se connecte à l’appli mobile avec son code personnel, sans créer de compte.</p><button id='cGen'>Générer les codes manquants</button> <button class='s' id='cPrint'>Imprimer la liste des codes</button><div class='msg' id='cMsg2'></div></div>";
+  h+="</div><div class='tableau' id='tab' style='margin-top:12px'></div></div>";
   $("vue").innerHTML=h;
   var re=function(){ouvrir(id,nom,retour)};
+  function dessiner(){
+    var f=$("rech").value.trim().toLowerCase(),k=0;
+    var t="<table class='grille'><thead><tr><th>N°</th><th>Nom</th><th>Prénom</th>"+EVL.map(function(l){return "<th>"+l+"</th>"}).join("")+"<th>Moy.</th><th>Assiduité</th><th>Contact</th></tr></thead><tbody>";
+    E.forEach(function(x){
+      if(f&&(x.nom+" "+x.prenom).toLowerCase().indexOf(f)<0)return;k++;
+      var q=R[x.id]||{},nn=N[x.id]||{};
+      t+="<tr><td>"+k+"</td><td>"+esc(x.nom)+"</td><td>"+esc(x.prenom)+"</td>";
+      EV.forEach(function(ev){t+="<td><input class='c' type='number' min='0' max='20' step='0.25' data-e='"+x.id+"' data-v='"+ev+"' value='"+(nn[ev]==null?"":nn[ev])+"'></td>"});
+      t+="<td class='moy' id='m"+x.id+"'>"+fmt(moyNN(nn))+"</td><td>"+(q.absences||0)+" abs · "+(q.retards||0)+" ret</td><td>"+esc(x.telephone||"")+"</td></tr>";
+    });
+    $("tab").innerHTML=t+"</tbody></table>"+(k?"":"<p>Aucun élève.</p>");
+    document.querySelectorAll("input.c").forEach(function(i){i.onchange=function(){enregistrer(i)}});
+  }
+  async function enregistrer(inp){
+    var e=parseInt(inp.dataset.e),ev=inp.dataset.v,m=$("selMat").value,t=parseInt($("selTri").value),v=inp.value.trim(),r;
+    if(!m){dire("etat","Choisis une matière.",false);return}
+    N[e]=N[e]||{};
+    if(v===""){r=await db.from("notes").delete().eq("eleve_id",e).eq("matiere_id",m).eq("trimestre",t).eq("evaluation",ev);delete N[e][ev]}
+    else{
+      var x=parseFloat(v);if(isNaN(x)||x<0||x>20){inp.style.outline="2px solid #b3261e";dire("etat","Note entre 0 et 20.",false);return}
+      inp.style.outline="";
+      r=await db.from("notes").upsert({eleve_id:e,matiere_id:m,trimestre:t,evaluation:ev,valeur:x},{onConflict:"eleve_id,matiere_id,trimestre,evaluation"});N[e][ev]=x;
+    }
+    if(r.error)dire("etat","Erreur : "+r.error.message,false);
+    else{dire("etat","Enregistré ✓",true);var c=$("m"+e);if(c)c.textContent=fmt(moyNN(N[e]))}
+  }
+  async function chargerNotes(){
+    N={};var m=$("selMat").value,t=$("selTri").value;
+    if(m&&E.length){
+      var ids=E.map(function(x){return x.id});
+      var rows=await tout(function(){return db.from("notes").select("eleve_id,evaluation,valeur").eq("matiere_id",m).eq("trimestre",t).in("eleve_id",ids).order("id")});
+      rows.forEach(function(r){(N[r.eleve_id]=N[r.eleve_id]||{})[r.evaluation]=Number(r.valeur)});
+    }
+    dessiner();
+  }
   $("retour").onclick=retour;
+  $("bPar").onclick=function(){var p=$("params");p.style.display=p.style.display==="none"?"grid":"none"};
+  $("rech").oninput=dessiner;$("selTri").onchange=chargerNotes;$("selMat").onchange=chargerNotes;
+  chargerNotes();
   $("eAdd").onclick=async function(){
     var p=$("ePre").value.trim(),n=$("eNom").value.trim();if(!p||!n){dire("eMsg","Entre le prénom et le nom.",false);return}
     var r=await db.from("eleves").insert({prenom:p,nom:n,telephone:$("eTel").value.trim()||null,classe_id:id,etablissement_id:etab});
     if(r.error)dire("eMsg","Erreur : "+r.error.message,false);else re();
-  };
-  $("nAdd").onclick=async function(){
-    var v=parseFloat($("nVal").value);if(isNaN(v)||v<0||v>20||!$("nEl").value||!$("nMa").value){dire("nMsg","Choisis l’élève, la matière et une note entre 0 et 20.",false);return}
-    var r=await db.from("notes").insert({eleve_id:$("nEl").value,matiere_id:$("nMa").value,trimestre:parseInt($("nTr").value),valeur:v});
-    if(r.error)dire("nMsg","Erreur : "+r.error.message,false);else re();
   };
   $("aAdd").onclick=async function(){
     if(!$("aEl").value){dire("aMsg","Choisis un élève.",false);return}
     var r=await db.from("absences").insert({eleve_id:$("aEl").value,type:$("aTy").value,date_absence:$("aDa").value,motif:$("aMo").value.trim()||null});
     if(r.error)dire("aMsg","Erreur : "+r.error.message,false);else{dire("aMsg","Enregistré.",true);re()}
   };
-  document.querySelectorAll("[data-x]").forEach(function(b){b.onclick=async function(){await db.from("notes").delete().eq("id",b.dataset.x);re()}});
   document.querySelectorAll("[data-d]").forEach(function(b){b.onclick=async function(){await db.from("classe_matieres").delete().eq("classe_id",id).eq("matiere_id",b.dataset.d);re()}});
   document.querySelectorAll("[data-k]").forEach(function(i){i.onchange=async function(){
     var r=await db.from("classe_matieres").update({coefficient:parseFloat(i.value)||1}).eq("classe_id",id).eq("matiere_id",i.dataset.k);
-    if(r.error)dire("mMsg","Erreur : "+r.error.message,false);else re()}});
+    if(r.error)dire("mMsg","Erreur : "+r.error.message,false);else dire("mMsg","Coefficient enregistré.",true)}});
   $("mExAdd").onclick=async function(){
     if(!$("mEx").value){dire("mMsg","Aucune matière disponible.",false);return}
     var r=await db.from("classe_matieres").insert({classe_id:id,matiere_id:$("mEx").value});
@@ -287,6 +327,17 @@ async function ouvrir(id,nom,retour){
     if(m.error){dire("mMsg","Erreur : "+m.error.message,false);return}
     var r=await db.from("classe_matieres").insert({classe_id:id,matiere_id:m.data[0].id});
     if(r.error)dire("mMsg","Erreur : "+r.error.message,false);else re();
+  };
+  $("cGen").onclick=async function(){
+    var r=await db.rpc("generer_codes",{p_classe:id});
+    if(r.error)dire("cMsg2","Erreur : "+r.error.message,false);else{dire("cMsg2",r.data+" code(s) généré(s).",true)}
+  };
+  $("cPrint").onclick=async function(){
+    var l=await db.from("eleves").select("nom,prenom,code").eq("classe_id",id).order("nom");
+    var w=window.open("","_blank");if(!w){dire("cMsg2","Autorise les fenêtres pop-up pour imprimer.",false);return}
+    var t="<html><head><title>Codes – "+esc(nom)+"</title><style>body{font-family:sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;text-align:left}</style></head><body><h2>Classe "+esc(nom)+" – codes d’accès Niger École</h2><table><tr><th>Nom</th><th>Prénom</th><th>Code</th></tr>";
+    (l.data||[]).forEach(function(x){t+="<tr><td>"+esc(x.nom)+"</td><td>"+esc(x.prenom)+"</td><td><b>"+esc(x.code||"—")+"</b></td></tr>"});
+    w.document.write(t+"</table></body></html>");w.document.close();w.print();
   };
 }
 
@@ -309,9 +360,10 @@ async function vueAnnonces(){
 
 $("nClasses").onclick=vueClasses;$("nAnnonces").onclick=vueAnnonces;$("nConfig").onclick=vueConfig;$("nPersonnel").onclick=vuePersonnel;
 $("btnLogin").onclick=async function(){
+  if(Date.now()<bloque){$("loginMsg").textContent="Trop d’essais. Patiente "+Math.ceil((bloque-Date.now())/1000)+" secondes.";return}
   var r=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("mdp").value});
-  if(r.error)$("loginMsg").textContent="Connexion refusée : vérifie ton e-mail et ton mot de passe.";
-  else{$("loginMsg").textContent="";demarrer()}
+  if(r.error){essais++;if(essais>=3){bloque=Date.now()+30000*essais;}$("loginMsg").textContent="Connexion refusée : vérifie ton e-mail et ton mot de passe."}
+  else{essais=0;$("loginMsg").textContent="";demarrer()}
 };
 $("btnOut").onclick=async function(){await db.auth.signOut();location.reload()};
 demarrer();

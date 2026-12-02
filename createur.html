@@ -63,6 +63,16 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
       <div class="msg" id="msgAjout"></div>
     </div>
 
+        <div class="card">
+      <h2>Créer le compte d’un proviseur</h2>
+      <p style="color:var(--mut);margin:0">Le proviseur se connecte avec cet e-mail et ce mot de passe, et ne voit que son école. Communique-lui le mot de passe en privé.</p>
+      <label for="pEmail">E-mail du proviseur</label><input id="pEmail" type="email">
+      <label for="pMdp">Mot de passe (10 caractères minimum, lettres et chiffres)</label><input id="pMdp" type="text" autocomplete="off">
+      <label for="pEtab">École</label><select id="pEtab"></select>
+      <button id="btnProv" class="v2">Créer le compte du proviseur</button>
+      <div class="msg" id="msgProv"></div>
+    </div>
+
     <div class="card">
       <h2>Donner un rôle à un compte</h2>
       <p style="color:var(--mut);margin:0">Crée d’abord le compte dans Supabase (Authentication, Users), puis donne-lui ici son rôle. Pour un haut responsable, choisis « inspecteur ».</p>
@@ -87,7 +97,10 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script>
-var db = supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa");
+var db = supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa",{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true}});
+var ina;function armer(){clearTimeout(ina);ina=setTimeout(async function(){await db.auth.signOut();location.reload()},15*60*1000)}
+["click","keydown","mousemove","scroll"].forEach(function(ev){document.addEventListener(ev,armer,{passive:true})});armer();
+function mdpOk(m){return m.length>=10&&/[A-Za-z]/.test(m)&&/\d/.test(m)}
 function $(i){return document.getElementById(i)}
 function dire(id,t,ok){var m=$(id);m.textContent=t;m.className="msg "+(ok?"ok":"err")}
 function esc(s){var d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML}
@@ -126,7 +139,7 @@ async function charger(){
     t.appendChild(tr);
     opts+="<option value='"+s.id+"'>"+esc(s.nom)+"</option>";
   }
-  $("rEtab").innerHTML=opts;
+  $("rEtab").innerHTML=opts;$("pEtab").innerHTML=opts;
   $("resume").textContent=e.data.length+" école(s) enregistrée(s), "+actifs+" avec accès ouvert.";
 }
 
@@ -145,6 +158,19 @@ $("btnRole").onclick=async function(){
   var r=await db.rpc("attribuer_role",{p_email:email,p_role:$("rRole").value,p_etab:parseInt($("rEtab").value),p_eleve:eleve});
   if(r.error)dire("msgRole","Erreur : "+r.error.message,false);
   else dire("msgRole",r.data==="OK"?"Rôle enregistré.":r.data,r.data==="OK");
+};
+
+var db2=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa",{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+$("btnProv").onclick=async function(){
+  var email=$("pEmail").value.trim(),mdp=$("pMdp").value;
+  if(!email||!mdpOk(mdp)){dire("msgProv","Entre un e-mail et un mot de passe de 10 caractères minimum, avec lettres et chiffres.",false);return}
+  var r=await db2.auth.signUp({email:email,password:mdp});
+  if(r.error){dire("msgProv","Erreur : "+r.error.message,false);return}
+  var a=await db.rpc("attribuer_role",{p_email:email,p_role:"proviseur",p_etab:parseInt($("pEtab").value),p_eleve:null});
+  if(a.error||a.data!=="OK"){dire("msgProv","Compte créé, mais le rôle a échoué : "+(a.error?a.error.message:a.data),false);return}
+  if(!r.data.session){dire("msgProv","Compte et rôle créés, mais l’e-mail doit encore être confirmé : désactive « Confirm email » dans Supabase.",false);return}
+  dire("msgProv","Compte du proviseur créé. Il peut se connecter sur la page d’administration.",true);
+  $("pEmail").value="";$("pMdp").value="";
 };
 
 async function verifier(){

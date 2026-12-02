@@ -9,126 +9,114 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--or:#E05206;--vert:#0A7A1F;--vert-clair:#E3F4E6;--uni:#E05206;--uni-texte:#fff;--ink:#1d2b1f;--mut:#5d6b60;--line:#dde5de}
+:root{--or:#E05206;--vert:#0A7A1F;--vc:#E3F4E6;--uni:#E05206;--ut:#fff;--ink:#1d2b1f;--mut:#5d6b60;--line:#dde5de}
 *{box-sizing:border-box}
-body{font-family:system-ui,Segoe UI,sans-serif;max-width:480px;margin:0 auto;padding:0 0 24px;background:#fff;color:var(--ink)}
-.drapeau{display:flex;height:10px}
-.drapeau i{flex:1}
-.drapeau .o{background:#E05206}.drapeau .b{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.drapeau .v{background:#0DB02B}
+body{font-family:system-ui,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:0 0 24px;background:#fff;color:var(--ink)}
+.dr{display:flex;height:10px}.dr i{flex:1}.o{background:#E05206}.b{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.v{background:#0DB02B}
 .marque{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
 .soleil{width:28px;height:28px;border-radius:50%;background:var(--or);border:3px solid #fff;box-shadow:0 0 0 2px var(--vert)}
 h1{font-size:1.3rem;margin:0;color:var(--vert)}
 main{padding:0 16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
-label{display:block;margin:10px 0 4px;font-weight:600}
-input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c7d4c9;width:100%}
+label{display:block;margin:6px 0 4px;font-weight:600}
+input,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #c7d4c9;width:100%}
+input#code{text-transform:uppercase;letter-spacing:3px;font-size:1.2rem;text-align:center}
 button{background:var(--or);color:#fff;border:0;font-weight:700;cursor:pointer;margin-top:12px}
 button.sec{background:var(--vert)}
-.top{background:var(--uni);color:var(--uni-texte);border-radius:12px;padding:16px;margin:10px 0 12px;border-bottom:5px solid var(--or)}
-.top small{opacity:.9}
-.avg{background:var(--vert-clair);color:var(--vert);border-radius:12px;padding:10px 12px;font-weight:800;margin-bottom:10px}
+.top{background:var(--uni);color:var(--ut);border-radius:12px;padding:16px;margin:10px 0 12px;border-bottom:5px solid var(--or)}
+.top small{opacity:.92}
 h2{font-size:1.05rem;margin:18px 0 8px;color:var(--vert);border-left:5px solid var(--or);padding-left:8px}
-.note{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
-.note span{display:block;color:var(--mut);font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-size:.8rem;table-layout:fixed}
+th,td{padding:5px 2px;text-align:center;border-bottom:1px solid var(--line)}
+th{background:var(--vc);color:var(--vert);font-size:.72rem}
+td:first-child,th:first-child{text-align:left;width:26%;padding-left:6px}
+td.m{font-weight:800}
 .low{color:#b3261e}
+.ann{background:#fff4e5;border-left:5px solid var(--or);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.ligne{display:flex;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
 .err{color:#b3261e;font-weight:600;margin-top:10px}
 .stop{background:#fff4e5;border:2px solid var(--or);border-radius:12px;padding:16px;font-weight:700}
 #app{display:none}
 </style>
 </head>
 <body>
-<div class="drapeau"><i class="o"></i><i class="b"></i><i class="v"></i></div>
+<div class="dr"><i class="o"></i><i class="b"></i><i class="v"></i></div>
 <div class="marque"><div class="soleil"></div><h1>Niger École</h1></div>
 <main>
-<div class="card" id="login">
-  <label for="email">E-mail</label>
-  <input id="email" type="email" autocomplete="username">
-  <label for="mdp">Mot de passe</label>
-  <input id="mdp" type="password" autocomplete="current-password">
-  <button id="btnLogin">Se connecter</button>
+<div class="card" id="entree">
+  <label for="code">Ton code d’accès</label>
+  <input id="code" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="XXXXXXXXXX">
+  <button id="btnOk">Voir mes résultats</button>
   <div class="err" id="msg"></div>
+  <p style="color:var(--mut);font-size:.88rem">Ce code t’a été remis par ton établissement. Ne le partage qu’avec tes parents.</p>
 </div>
-
 <div id="app">
   <div class="top"><b id="nom"></b><br><small id="ecole"></small></div>
   <div class="stop" id="stop" style="display:none"></div>
   <div id="contenu">
-    <div class="avg" id="avg"></div>
-    <h2>Notes</h2>
-    <div id="liste"></div>
+    <div id="ann"></div>
+    <div id="notes"></div>
     <h2>Absences et retards</h2>
-    <div class="avg" id="absTotal"></div>
-    <div id="listeAbs"></div>
+    <div id="abs"></div>
   </div>
-  <button id="btnOut" class="sec">Se déconnecter</button>
+  <button class="sec" id="btnOut">Changer de code</button>
 </div>
 </main>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script>
-var SUPABASE_URL = "https://ttsbatpesigmkpghmwtb.supabase.co";
-var CLE_PUBLIQUE = "sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa";
-var db = supabase.createClient(SUPABASE_URL, CLE_PUBLIQUE);
+var db=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa",{auth:{persistSession:false,autoRefreshToken:false}});
 function $(i){return document.getElementById(i)}
-
-function appliquerCouleur(hex){
-  if(!/^#[0-9a-fA-F]{6}$/.test(hex||""))return;
-  var r=parseInt(hex.substr(1,2),16),g=parseInt(hex.substr(3,2),16),b=parseInt(hex.substr(5,2),16);
-  var lum=(0.299*r+0.587*g+0.114*b)/255;
-  document.documentElement.style.setProperty("--uni",hex);
-  document.documentElement.style.setProperty("--uni-texte",lum>0.62?"#1d2b1f":"#ffffff");
+function esc(s){var d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML}
+function couleur(h){
+  if(!/^#[0-9a-fA-F]{6}$/.test(h||""))return;
+  var r=parseInt(h.substr(1,2),16),g=parseInt(h.substr(3,2),16),b=parseInt(h.substr(5,2),16);
+  document.documentElement.style.setProperty("--uni",h);
+  document.documentElement.style.setProperty("--ut",(0.299*r+0.587*g+0.114*b)/255>0.62?"#1d2b1f":"#fff");
 }
-
-async function charger(){
-  var etab=await db.from("etablissements").select("nom,couleur,actif,abonnement_fin").limit(1);
-  var ecole=(etab.data&&etab.data[0])||null;
-  if(ecole){
-    $("ecole").textContent=ecole.nom;
-    appliquerCouleur(ecole.couleur);
-    var fini=ecole.abonnement_fin&&ecole.abonnement_fin<new Date().toISOString().slice(0,10);
-    if(!ecole.actif||fini){
-      $("nom").textContent="Accès suspendu";
-      $("contenu").style.display="none";
-      $("stop").style.display="block";
-      $("stop").textContent="L’abonnement de votre établissement est suspendu ou expiré. Veuillez contacter la direction de l’école.";
-      return;
-    }
+var EV=["interro1","interro2","interro3","devoir1","devoir2","devoir3"];
+function moy(l){var s=0,k=0;l.forEach(function(x){s+=x;k++});return k?s/k:null}
+function montrer(d){
+  $("entree").style.display="none";$("app").style.display="block";
+  couleur(d.couleur);
+  if(d.erreur==="suspendu"){
+    $("ecole").textContent=d.ecole||"";$("nom").textContent="Accès suspendu";
+    $("contenu").style.display="none";$("stop").style.display="block";
+    $("stop").textContent="L’abonnement de votre établissement est suspendu ou expiré. Veuillez contacter la direction de l’école.";
+    return;
   }
   $("stop").style.display="none";$("contenu").style.display="block";
-  var e=await db.from("eleves").select("prenom,nom").limit(1);
-  var n=await db.from("notes").select("valeur,trimestre,matieres(nom)").order("cree_le",{ascending:false});
-  if(e.error||n.error){$("nom").textContent="Erreur : "+(e.error||n.error).message;return}
-  $("nom").textContent=e.data.length?(e.data[0].prenom+" "+e.data[0].nom):"Aucun élève lié à ce compte";
-  var l=$("liste");l.innerHTML="";var s=0;
-  n.data.forEach(function(r){
-    s+=Number(r.valeur);
-    var d=document.createElement("div");d.className="note";
-    d.innerHTML="<div><b>"+r.matieres.nom+"</b><span>Trimestre "+r.trimestre+"</span></div><b class='"+(r.valeur<10?"low":"")+"'>"+r.valeur+"/20</b>";
-    l.appendChild(d);
+  $("nom").textContent=d.eleve.prenom+" "+d.eleve.nom;
+  $("ecole").textContent=d.ecole+" · Classe "+(d.eleve.classe||"");
+  $("ann").innerHTML=(d.annonces||[]).slice(0,5).map(function(a){return "<div class='ann'><b>"+esc(a.titre)+"</b><br>"+esc(a.contenu||"")+"</div>"}).join("");
+  var par={};
+  (d.notes||[]).forEach(function(n){var k=n.trimestre;(par[k]=par[k]||{});(par[k][n.matiere]=par[k][n.matiere]||{})[n.evaluation]=Number(n.valeur)});
+  var h="";
+  Object.keys(par).sort().forEach(function(t){
+    h+="<h2>Trimestre "+t+"</h2><table><thead><tr><th>Matière</th><th>I1</th><th>I2</th><th>I3</th><th>D1</th><th>D2</th><th>D3</th><th>Moy.</th></tr></thead><tbody>";
+    var tous=[];
+    Object.keys(par[t]).sort().forEach(function(m){
+      var v=par[t][m],vals=[];
+      h+="<tr><td>"+esc(m)+"</td>";
+      EV.forEach(function(e){if(v[e]!=null){vals.push(v[e]);h+="<td class='"+(v[e]<10?"low":"")+"'>"+v[e]+"</td>"}else h+="<td>–</td>"});
+      var mm=moy(vals);if(mm!=null)tous.push(mm);
+      h+="<td class='m'>"+(mm==null?"–":mm.toFixed(2))+"</td></tr>";
+    });
+    var g=moy(tous);
+    h+="</tbody></table><div class='ligne'><b>Moyenne du trimestre</b><b>"+(g==null?"–":g.toFixed(2)+"/20")+"</b></div>";
   });
-  var ab=await db.from("absences").select("type,date_absence,motif").order("date_absence",{ascending:false});
-  var la=$("listeAbs");la.innerHTML="";var na=0,nr=0;
-  (ab.data||[]).forEach(function(x){
-    if(x.type==="absence")na++;else nr++;
-    var d=document.createElement("div");d.className="note";
-    d.innerHTML="<div><b>"+(x.type==="absence"?"Absence":"Retard")+"</b><span>"+(x.motif||"Sans motif")+"</span></div><b>"+x.date_absence+"</b>";
-    la.appendChild(d);
-  });
-  $("absTotal").textContent=na+" absence(s), "+nr+" retard(s)";
-  $("avg").textContent=n.data.length?("Moyenne générale : "+(s/n.data.length).toFixed(2)+"/20"):"Pas encore de notes.";
+  $("notes").innerHTML=h||"<p>Pas encore de notes.</p>";
+  $("abs").innerHTML=(d.absences||[]).map(function(a){return "<div class='ligne'><span><b>"+(a.type==="absence"?"Absence":"Retard")+"</b> · "+esc(a.motif||"Sans motif")+"</span><span>"+esc(a.date)+"</span></div>"}).join("")||"<p>Aucune absence ni retard.</p>";
 }
-function afficher(c){
-  $("login").style.display=c?"none":"block";
-  $("app").style.display=c?"block":"none";
-  if(c)charger();
+async function charger(code){
+  $("msg").textContent="Chargement…";
+  var r=await db.rpc("mon_dossier",{p_code:code});
+  if(r.error){$("msg").textContent="Connexion impossible. Vérifie ta connexion internet.";return false}
+  if(r.data.erreur&&r.data.erreur!=="suspendu"){$("msg").textContent=r.data.erreur;localStorage.removeItem("code_ne");return false}
+  $("msg").textContent="";localStorage.setItem("code_ne",code);montrer(r.data);return true;
 }
-$("btnLogin").onclick=async function(){
-  var r=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("mdp").value});
-  if(r.error){$("msg").textContent="Connexion refusée : vérifie ton e-mail et ton mot de passe."}
-  else{$("msg").textContent="";afficher(true)}
-};
-$("btnOut").onclick=async function(){await db.auth.signOut();afficher(false)};
-db.auth.getSession().then(function(s){afficher(!!(s.data&&s.data.session))});
+$("btnOk").onclick=function(){var c=$("code").value.trim().toUpperCase();if(c.length<6){$("msg").textContent="Entre ton code complet.";return}charger(c)};
+$("btnOut").onclick=function(){localStorage.removeItem("code_ne");location.reload()};
+var enr=localStorage.getItem("code_ne");if(enr)charger(enr);
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")}
 </script>
 </body>
