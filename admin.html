@@ -55,6 +55,7 @@ th{background:var(--vc);color:var(--vert)}
     <div class="nav">
       <button class="g" id="nClasses">Accueil</button>
       <button class="g" id="nAnnonces">Tableau d’affichage</button>
+      <button class="g" id="nPersonnel">Personnel</button>
       <button class="g" id="nConfig">Configuration</button>
       <button class="s" id="btnOut">Se déconnecter</button>
     </div>
@@ -75,6 +76,8 @@ else{demarrer0()}
 function demarrer0(){
 var db=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa");
 var etab=null,role=null,cls=null,monNom="";
+var db2=supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa",{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+var FCT={prof_responsable:"Prof responsable",surveillant:"Surveillant",enseignant:"Enseignant"};
 var NIV={college:["6e","5e","4e","3e"],lycee:["2nde","1ere","Tle"],college_lycee:["6e","5e","4e","3e","2nde","1ere","Tle"]};
 var LYC=["2nde","1ere","Tle"];
 function lab(n){return n==="1ere"?"1ère":n}
@@ -116,14 +119,14 @@ $("etabChoix").onchange=async function(){etab=parseInt(this.value);await charger
 
 async function vueClasses(){
   var c=await db.from("classes").select("id,niveau").eq("etablissement_id",etab);
-  var e=await db.from("eleves").select("classe_id").eq("etablissement_id",etab);
+  var e=await db.rpc("comptes_classes",{p_etab:etab});
   var nivDe={};(c.data||[]).forEach(function(x){nivDe[x.id]=x.niveau});
   var nc={},ne={};(c.data||[]).forEach(function(x){nc[x.niveau]=(nc[x.niveau]||0)+1});
-  (e.data||[]).forEach(function(x){var n=nivDe[x.classe_id];ne[n]=(ne[n]||0)+1});
+  var tot=0;(e.data||[]).forEach(function(x){var n=nivDe[x.classe_id];ne[n]=(ne[n]||0)+Number(x.n);tot+=Number(x.n)});
   var h="<div class='card'><h2>Mon établissement</h2><div class='grid'>";
   (NIV[info.type]||NIV.college_lycee).forEach(function(n){
     h+="<button class='g' data-n='"+n+"' style='padding:18px;font-size:1.1rem'>"+lab(n)+"<br><small>"+(nc[n]||0)+" classe(s) · "+(ne[n]||0)+" élève(s)</small></button>"});
-  h+="</div><div class='msg ok'>"+(e.data||[]).length+" élève(s) au total.</div></div>";
+  h+="</div><div class='msg ok'>"+tot+" élève(s) au total.</div></div>";
   $("vue").innerHTML=h;
   document.querySelectorAll("[data-n]").forEach(function(b){b.onclick=function(){
     var n=b.dataset.n;if(LYC.indexOf(n)>=0)vueSeries(n);else vueListe(n,undefined)}});
@@ -150,8 +153,8 @@ async function vueListe(niv,serie){
   var q=db.from("classes").select("id,nom").eq("etablissement_id",etab).eq("niveau",niv).order("nom");
   if(serie!==undefined)q=serie===""?q.is("serie",null):q.eq("serie",serie);
   var c=await q;
-  var e=await db.from("eleves").select("classe_id").eq("etablissement_id",etab);
-  var n={};(e.data||[]).forEach(function(x){n[x.classe_id]=(n[x.classe_id]||0)+1});
+  var e=await db.rpc("comptes_classes",{p_etab:etab});
+  var n={};(e.data||[]).forEach(function(x){n[x.classe_id]=Number(x.n)});
   var retour=function(){vueListe(niv,serie)};
   var h="<button class='s p' id='rt'>← Retour</button><div class='card' style='margin-top:10px'><h2>"+lab(niv)+(serie?" – série "+esc(serie):"")+" : classes</h2><div class='wrap'><table><thead><tr><th>Classe</th><th>Élèves</th><th></th></tr></thead><tbody>";
   (c.data||[]).forEach(function(x){h+="<tr><td><b>"+esc(x.nom)+"</b></td><td>"+(n[x.id]||0)+"</td><td><button class='p g' data-c='"+x.id+"' data-n='"+esc(x.nom)+"'>Ouvrir</button></td></tr>"});
@@ -164,6 +167,43 @@ async function vueListe(niv,serie){
     var v=$("cN").value.trim();if(!v){dire("cMsg","Entre un nom.",false);return}
     var r=await db.from("classes").insert({nom:v,niveau:niv,etablissement_id:etab});
     if(r.error)dire("cMsg","Erreur : "+r.error.message,false);else vueListe(niv,serie);
+  };
+}
+
+async function vuePersonnel(){
+  var P=(await db.from("profils").select("user_id,nom,role,email").eq("etablissement_id",etab).in("role",["enseignant","surveillant"])).data||[];
+  var C=(await db.from("classes").select("id,nom").eq("etablissement_id",etab).order("nom")).data||[];
+  var ids=P.map(function(u){return u.user_id});
+  var AF=ids.length?((await db.from("affectations").select("user_id,classe_id,fonction").in("user_id",ids)).data||[]):[];
+  var nc={};C.forEach(function(x){nc[x.id]=x.nom});
+  var opC=C.map(function(x){return "<option value='"+x.id+"'>"+esc(x.nom)+"</option>"}).join("");
+  var h="<div class='card'><h2>Personnel de l’établissement</h2><div class='wrap'><table><thead><tr><th>Nom</th><th>Rôle</th><th>E-mail</th><th>Classes affectées</th><th>Affecter à une classe</th></tr></thead><tbody>";
+  P.forEach(function(u){
+    var mes=AF.filter(function(a){return a.user_id===u.user_id}).map(function(a){return esc(FCT[a.fonction])+" · "+esc(nc[a.classe_id]||"?")+" <a href='#' data-rm='"+u.user_id+"|"+a.classe_id+"|"+a.fonction+"' style='color:#b3261e'>[retirer]</a>"}).join("<br>")||"Aucune";
+    h+="<tr><td><b>"+esc(u.nom||"")+"</b></td><td>"+(u.role==="enseignant"?"Enseignant":"Surveillant")+"</td><td>"+esc(u.email||"")+"</td><td>"+mes+"</td><td><select id='c"+u.user_id+"'>"+opC+"</select><select id='f"+u.user_id+"'><option value='prof_responsable'>Prof responsable</option><option value='enseignant'>Enseignant</option><option value='surveillant'>Surveillant</option></select><button class='p g' data-af='"+u.user_id+"' style='margin-top:4px'>Affecter</button></td></tr>";
+  });
+  if(!P.length)h+="<tr><td colspan='5'>Aucun membre du personnel pour l’instant.</td></tr>";
+  h+="</tbody></table></div><div class='msg' id='pMsg'></div></div>";
+  h+="<div class='card' style='max-width:620px'><h2>Créer un compte pour un membre du personnel</h2><label>Nom complet</label><input id='nuNom'><label>E-mail</label><input id='nuEmail' type='email'><label>Mot de passe (8 caractères minimum)</label><input id='nuMdp' type='text' autocomplete='off'><label>Rôle</label><select id='nuRole'><option value='enseignant'>Enseignant</option><option value='surveillant'>Surveillant</option></select><button id='nuAdd' style='margin-top:10px'>Créer le compte</button><div class='msg' id='nuMsg'></div></div>";
+  $("vue").innerHTML=h;
+  document.querySelectorAll("[data-af]").forEach(function(b){b.onclick=async function(){
+    var u=b.dataset.af;
+    var r=await db.from("affectations").insert({user_id:u,classe_id:parseInt($("c"+u).value),fonction:$("f"+u).value});
+    if(r.error)dire("pMsg","Erreur : "+r.error.message,false);else vuePersonnel();
+  }});
+  document.querySelectorAll("[data-rm]").forEach(function(a){a.onclick=async function(ev){
+    ev.preventDefault();var t=a.dataset.rm.split("|");
+    await db.from("affectations").delete().eq("user_id",t[0]).eq("classe_id",t[1]).eq("fonction",t[2]);vuePersonnel();
+  }});
+  $("nuAdd").onclick=async function(){
+    var nom=$("nuNom").value.trim(),em=$("nuEmail").value.trim(),mdp=$("nuMdp").value;
+    if(!nom||!em||mdp.length<8){dire("nuMsg","Entre le nom, l’e-mail et un mot de passe de 8 caractères minimum.",false);return}
+    var r=await db2.auth.signUp({email:em,password:mdp});
+    if(r.error){dire("nuMsg","Erreur : "+r.error.message,false);return}
+    var a=await db.rpc("attribuer_personnel",{p_email:em,p_nom:nom,p_role:$("nuRole").value,p_etab:etab});
+    if(a.error||a.data!=="OK"){dire("nuMsg","Compte créé, mais le rôle a échoué : "+(a.error?a.error.message:a.data),false);return}
+    if(!r.data.session){dire("nuMsg","Compte et rôle créés, mais l’e-mail doit encore être confirmé (réglage Supabase « Confirm email »).",false);return}
+    vuePersonnel();
   };
 }
 
@@ -187,22 +227,17 @@ async function ouvrir(id,nom,retour){
   var cm=await db.from("classe_matieres").select("matiere_id,coefficient,matieres(nom)").eq("classe_id",id);
   var am=await db.from("matieres").select("id,nom").eq("etablissement_id",etab).order("nom");
   var E=el.data||[],M=cm.data||[],ids=E.map(function(x){return x.id});
-  var N=[],A=[];
+  var N=[],R={};
   if(ids.length){
-    N=(await db.from("notes").select("id,eleve_id,matiere_id,valeur,trimestre").in("eleve_id",ids).order("cree_le",{ascending:false})).data||[];
-    A=(await db.from("absences").select("eleve_id,type").in("eleve_id",ids)).data||[];
+    N=(await db.from("notes").select("id,eleve_id,matiere_id,valeur,trimestre").in("eleve_id",ids).order("cree_le",{ascending:false}).limit(10)).data||[];
+    var rs=await db.rpc("resume_classe",{p_classe:id});(rs.data||[]).forEach(function(x){R[x.eleve_id]=x});
   }
   var coef={};M.forEach(function(m){coef[m.matiere_id]=Number(m.coefficient)});
-  function moy(eid){
-    var g={};N.filter(function(x){return x.eleve_id===eid}).forEach(function(x){(g[x.matiere_id]=g[x.matiere_id]||[]).push(Number(x.valeur))});
-    var s=0,w=0;Object.keys(g).forEach(function(k){var a=g[k].reduce(function(p,q){return p+q},0)/g[k].length,c=coef[k]||1;s+=a*c;w+=c});
-    return w?(s/w):null;
-  }
   var nomE={};E.forEach(function(x){nomE[x.id]=x.prenom+" "+x.nom});
   var nomM={};M.forEach(function(m){nomM[m.matiere_id]=m.matieres.nom});
   var h="<button class='s p' id='retour'>← Retour</button><div class='card' style='margin-top:10px'><h2>Classe "+esc(nom)+" – "+E.length+" élève(s)</h2><p style='margin:0 0 10px'><b>Prof responsable :</b> "+esc(pr)+"</p><div class='wrap'><table><thead><tr><th>Nom</th><th>Prénom</th><th>Moyenne</th><th>Absences</th><th>Retards</th><th>Téléphone</th></tr></thead><tbody>";
   E.forEach(function(x){
-    var m=moy(x.id),a=A.filter(function(y){return y.eleve_id===x.id&&y.type==="absence"}).length,r=A.filter(function(y){return y.eleve_id===x.id&&y.type==="retard"}).length;
+    var q=R[x.id]||{},m=q.moyenne==null?null:Number(q.moyenne),a=q.absences||0,r=q.retards||0;
     h+="<tr><td>"+esc(x.nom)+"</td><td>"+esc(x.prenom)+"</td><td class='"+(m!==null&&m<10?"low":"")+"'>"+(m===null?"–":m.toFixed(2)+"/20")+"</td><td>"+a+"</td><td>"+r+"</td><td>"+esc(x.telephone||"")+"</td></tr>";
   });
   h+="</tbody></table></div></div><div class='grid'>";
@@ -272,7 +307,7 @@ async function vueAnnonces(){
   document.querySelectorAll("[data-a]").forEach(function(b){b.onclick=async function(){await db.from("annonces").delete().eq("id",b.dataset.a);vueAnnonces()}});
 }
 
-$("nClasses").onclick=vueClasses;$("nAnnonces").onclick=vueAnnonces;$("nConfig").onclick=vueConfig;
+$("nClasses").onclick=vueClasses;$("nAnnonces").onclick=vueAnnonces;$("nConfig").onclick=vueConfig;$("nPersonnel").onclick=vuePersonnel;
 $("btnLogin").onclick=async function(){
   var r=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("mdp").value});
   if(r.error)$("loginMsg").textContent="Connexion refusée : vérifie ton e-mail et ton mot de passe.";
