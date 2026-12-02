@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Créateur – Niger École</title>
+<style>
+:root{--or:#E05206;--vert:#0A7A1F;--vert-clair:#E3F4E6;--line:#dde5de;--ink:#1d2b1f;--mut:#5d6b60}
+*{box-sizing:border-box}
+body{font-family:system-ui,Segoe UI,sans-serif;max-width:900px;margin:0 auto;padding:0 12px 30px;background:#f6f9f6;color:var(--ink)}
+.drapeau{display:flex;height:10px;margin:0 -12px}
+.drapeau i{flex:1}.o{background:#E05206}.b{background:#fff}.v{background:#0DB02B}
+h1{font-size:1.4rem;color:var(--vert);margin:14px 0}
+h2{font-size:1.1rem;margin:0 0 10px;color:var(--vert);border-left:5px solid var(--or);padding-left:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+label{display:block;margin:10px 0 4px;font-weight:600;font-size:.9rem}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #c7d4c9;width:100%}
+button{background:var(--or);color:#fff;border:0;font-weight:700;cursor:pointer;margin-top:12px}
+button.v2{background:var(--vert)}button.r{background:#b3261e}
+button.pt{width:auto;padding:6px 10px;margin:0}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.wrap{overflow-x:auto}
+.pastille{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid #999;vertical-align:middle}
+.etat{font-weight:800}.on{color:var(--vert)}.off{color:#b3261e}
+.msg{margin-top:10px;font-weight:600}.err{color:#b3261e}.ok{color:var(--vert)}
+#app{display:none}
+</style>
+</head>
+<body>
+<div class="drapeau"><i class="o"></i><i class="b"></i><i class="v"></i></div>
+<h1>Niger École – Espace créateur</h1>
+
+<div class="card" id="login">
+  <label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
+  <label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password">
+  <button id="btnLogin">Se connecter</button>
+  <div class="msg err" id="loginMsg"></div>
+</div>
+
+<div id="app">
+  <div class="card" id="refus" style="display:none"><b class="err">Accès réservé au créateur.</b></div>
+  <div id="contenu">
+    <div class="card">
+      <h2>Établissements</h2>
+      <div class="msg" id="resume"></div>
+      <div class="wrap"><table>
+        <thead><tr><th>École</th><th>Couleur</th><th>Élèves</th><th>Abonnement jusqu’au</th><th>État</th><th></th></tr></thead>
+        <tbody id="liste"></tbody>
+      </table></div>
+      <div class="msg" id="msgListe"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ajouter un établissement</h2>
+      <label for="nNom">Nom de l’école</label><input id="nNom">
+      <label for="nCouleur">Couleur de l’uniforme</label><input id="nCouleur" type="color" value="#E05206">
+      <label for="nFin">Abonnement valable jusqu’au</label><input id="nFin" type="date">
+      <label for="nMax">Nombre maximum d’élèves</label><input id="nMax" type="number" value="200" min="1">
+      <button id="btnAjout">Ajouter l’école</button>
+      <div class="msg" id="msgAjout"></div>
+    </div>
+
+    <div class="card">
+      <h2>Donner un rôle à un compte</h2>
+      <p style="color:var(--mut);margin:0">Crée d’abord le compte dans Supabase (Authentication, Users), puis donne-lui ici son rôle. Pour un haut responsable, choisis « inspecteur ».</p>
+      <label for="rEmail">E-mail du compte</label><input id="rEmail" type="email">
+      <label for="rRole">Rôle</label>
+      <select id="rRole">
+        <option value="proviseur">Proviseur</option>
+        <option value="enseignant">Enseignant</option>
+        <option value="inspecteur">Inspecteur / haut responsable</option>
+        <option value="parent">Parent</option>
+        <option value="eleve">Élève</option>
+        <option value="createur">Créateur</option>
+      </select>
+      <label for="rEtab">École</label><select id="rEtab"></select>
+      <label for="rEleve">Numéro de l’élève (seulement pour parent ou élève)</label><input id="rEleve" type="number" min="1">
+      <button id="btnRole" class="v2">Donner ce rôle</button>
+      <div class="msg" id="msgRole"></div>
+    </div>
+  </div>
+  <button id="btnOut" class="v2">Se déconnecter</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+var db = supabase.createClient("https://ttsbatpesigmkpghmwtb.supabase.co","sb_publishable_EKnYXU-WKOtZXCvQqbCx7Q_foGR7gXa");
+function $(i){return document.getElementById(i)}
+function dire(id,t,ok){var m=$(id);m.textContent=t;m.className="msg "+(ok?"ok":"err")}
+function esc(s){var d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML}
+
+async function charger(){
+  var e=await db.from("etablissements").select("*").order("nom");
+  if(e.error){dire("msgListe","Erreur : "+e.error.message,false);return}
+  var aujourdhui=new Date().toISOString().slice(0,10);
+  var t=$("liste");t.innerHTML="";var opts="";var actifs=0;
+  for(var i=0;i<e.data.length;i++){
+    var s=e.data[i];
+    var c=await db.from("eleves").select("*",{count:"exact",head:true}).eq("etablissement_id",s.id);
+    var expire=s.abonnement_fin&&s.abonnement_fin<aujourdhui;
+    var ouvert=s.actif&&!expire;if(ouvert)actifs++;
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td><b>"+esc(s.nom)+"</b></td>"+
+      "<td><span class='pastille' style='background:"+esc(s.couleur)+"'></span></td>"+
+      "<td>"+(c.count||0)+" / "+s.max_eleves+"</td>"+
+      "<td><input type='date' value='"+(s.abonnement_fin||"")+"' id='fin"+s.id+"'></td>"+
+      "<td class='etat "+(ouvert?"on":"off")+"'>"+(ouvert?"Actif":(expire?"Expiré":"Bloqué"))+"</td><td></td>";
+    var cell=tr.lastChild;
+    var bSave=document.createElement("button");bSave.className="pt v2";bSave.textContent="Enregistrer la date";
+    bSave.onclick=(function(id){return async function(){
+      var v=$("fin"+id).value||null;
+      var r=await db.from("etablissements").update({abonnement_fin:v}).eq("id",id);
+      if(r.error)dire("msgListe","Erreur : "+r.error.message,false);else{dire("msgListe","Date enregistrée.",true);charger()}
+    }})(s.id);
+    var bTog=document.createElement("button");bTog.className="pt "+(s.actif?"r":"v2");bTog.style.marginLeft="6px";
+    bTog.textContent=s.actif?"Bloquer":"Réactiver";
+    bTog.onclick=(function(id,etat,nom){return async function(){
+      if(etat&&!confirm("Bloquer l’accès de « "+nom+" » ? Ses élèves et parents ne verront plus rien."))return;
+      var r=await db.from("etablissements").update({actif:!etat}).eq("id",id);
+      if(r.error)dire("msgListe","Erreur : "+r.error.message,false);else{dire("msgListe",etat?"École bloquée.":"École réactivée.",true);charger()}
+    }})(s.id,s.actif,s.nom);
+    cell.appendChild(bSave);cell.appendChild(bTog);
+    t.appendChild(tr);
+    opts+="<option value='"+s.id+"'>"+esc(s.nom)+"</option>";
+  }
+  $("rEtab").innerHTML=opts;
+  $("resume").textContent=e.data.length+" école(s) enregistrée(s), "+actifs+" avec accès ouvert.";
+}
+
+$("btnAjout").onclick=async function(){
+  var nom=$("nNom").value.trim();
+  if(!nom){dire("msgAjout","Entre le nom de l’école.",false);return}
+  var r=await db.from("etablissements").insert({nom:nom,couleur:$("nCouleur").value,abonnement_fin:$("nFin").value||null,max_eleves:parseInt($("nMax").value)||200});
+  if(r.error)dire("msgAjout","Erreur : "+r.error.message,false);
+  else{dire("msgAjout","École ajoutée.",true);$("nNom").value="";charger()}
+};
+
+$("btnRole").onclick=async function(){
+  var email=$("rEmail").value.trim();
+  if(!email){dire("msgRole","Entre l’e-mail du compte.",false);return}
+  var eleve=$("rEleve").value?parseInt($("rEleve").value):null;
+  var r=await db.rpc("attribuer_role",{p_email:email,p_role:$("rRole").value,p_etab:parseInt($("rEtab").value),p_eleve:eleve});
+  if(r.error)dire("msgRole","Erreur : "+r.error.message,false);
+  else dire("msgRole",r.data==="OK"?"Rôle enregistré.":r.data,r.data==="OK");
+};
+
+async function verifier(){
+  var s=await db.auth.getSession();
+  if(!s.data||!s.data.session){afficher(false);return}
+  var p=await db.from("profils").select("role").eq("user_id",s.data.session.user.id).limit(1);
+  var ok=p.data&&p.data[0]&&p.data[0].role==="createur";
+  $("login").style.display="none";$("app").style.display="block";
+  $("refus").style.display=ok?"none":"block";
+  $("contenu").style.display=ok?"block":"none";
+  if(ok)charger();
+}
+function afficher(c){
+  $("login").style.display=c?"none":"block";
+  $("app").style.display=c?"block":"none";
+}
+$("btnLogin").onclick=async function(){
+  var r=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("mdp").value});
+  if(r.error){$("loginMsg").textContent="Connexion refusée : vérifie ton e-mail et ton mot de passe."}
+  else{$("loginMsg").textContent="";verifier()}
+};
+$("btnOut").onclick=async function(){await db.auth.signOut();afficher(false)};
+verifier();
+</script>
+</body>
+</html>
