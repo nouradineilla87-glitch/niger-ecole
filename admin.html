@@ -118,6 +118,13 @@ async function demarrer(){
   if(!s.data||!s.data.session){$("login").style.display="block";$("app").style.display="none";return}
   var p=await db.from("profils").select("role,etablissement_id,nom,postes(nom)").eq("user_id",s.data.session.user.id).limit(1);
   role=p.data&&p.data[0]?p.data[0].role:null;monNom=p.data&&p.data[0]&&p.data[0].nom||"";
+
+  // CORRECTION : le créateur utilise son espace de supervision séparé.
+  if(role==="createur"){
+    window.location.replace("createur.html");
+    return;
+  }
+
   $("login").style.display="none";$("app").style.display="block";
   var ok=["createur","proviseur","admin","personnel"].indexOf(role)>=0;
   $("refus").style.display=ok?"none":"block";$("contenu").style.display=ok?"block":"none";
